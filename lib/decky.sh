@@ -73,6 +73,11 @@ decky_install() {
     rm -f "$tmp"
     die "the downloaded Decky installer is empty (refusing to execute it)"
   fi
+  # The official installer re-execs itself as `sudo "$0"` (direct execution of
+  # its own path, not `sudo bash "$0"): the downloaded file must carry the
+  # executable bit or the re-exec fails with "command not found". mktemp
+  # creates it 0600, so set 700 explicitly.
+  chmod 700 "$tmp" || { rm -f "$tmp"; die "failed to make the Decky installer executable"; }
   if sudo -n true 2>/dev/null; then
     log "running the Decky installer (passwordless sudo available)"
   elif [ -t 0 ]; then
