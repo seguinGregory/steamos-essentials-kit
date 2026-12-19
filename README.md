@@ -229,6 +229,11 @@ All flags also work with `--target USER@HOST`.
 
 ## Development
 
+Contributions are welcome: see
+[CONTRIBUTING.md](https://github.com/seguinGregory/steamos-essentials-kit/blob/main/CONTRIBUTING.md).
+The test suite is fully mocked — **no Steam Machine required** to develop and
+test.
+
 ```bash
 bats tests/            # 100% local: mocked curl/sudo/systemctl/ssh/rsync/flatpak/pgrep, zero network
 shellcheck -x -P . install.sh uninstall.sh lib/*.sh scripts/*.sh

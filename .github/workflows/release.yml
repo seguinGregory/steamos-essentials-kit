@@ -15,12 +15,14 @@ jobs:
 
       - name: Build the distributable tarball
         run: |
-          # Kit files only: no .git, no CI, no tests. Every member is nested
-          # under steamos-essentials-kit/ so the extraction creates a single
-          # clean directory. The asset name is constant on purpose: the
-          # README links to releases/latest/download/<name>.
+          # Kit files only: no .git, no CI, no tests, no community docs.
+          # Every member is nested under steamos-essentials-kit/ so the
+          # extraction creates a single clean directory. The asset name is
+          # constant on purpose: the README links to
+          # releases/latest/download/<name>.
           cd "$RUNNER_TEMP"
           tar --exclude='./.git' --exclude='./.github' --exclude='./tests' \
+              --exclude='./CONTRIBUTING.md' --exclude='./SECURITY.md' \
               --transform='s|^\.$|steamos-essentials-kit|;s|^\./|steamos-essentials-kit/|' \
               -czf steamos-essentials-kit.tar.gz -C "$GITHUB_WORKSPACE" .
           sha256sum steamos-essentials-kit.tar.gz \
