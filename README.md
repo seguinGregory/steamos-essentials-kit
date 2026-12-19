@@ -1,5 +1,7 @@
 # steamos-essentials-kit
 
+[![CI](https://github.com/seguinGregory/steamos-essentials-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/seguinGregory/steamos-essentials-kit/actions/workflows/ci.yml)
+
 Idempotent installer for a custom **Steam Machine running SteamOS 3.x** (HTPC /
 console-style PC): [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)
 + plugins, and optionally the [Nova](https://github.com/papi-ux/nova) streaming
@@ -7,27 +9,8 @@ client with a Steam shortcut launchable from the controller. Runs locally or ove
 SSH, safe to re-run.
 
 > **This kit does not install SteamOS** — it assumes SteamOS 3.x is already
-> installed on the machine. See
-> [Installing SteamOS itself](#installing-steamos-itself-out-of-scope) if it isn't.
-
-## Installing SteamOS itself (out of scope)
-
-Installing the OS is a separate, one-time step — this kit only configures a
-machine that already runs SteamOS 3.x:
-
-- **Official image** — [Valve's SteamOS installation & recovery page](https://store.steampowered.com/steamos/download):
-  flash the recovery image to a USB stick (Rufus/Etcher), boot it, follow the
-  installer.
-- **Community installers**, for example (third-party tools built on Valve's
-  image):
-  - [28allday/steamos-nvidia-installer](https://github.com/28allday/steamos-nvidia-installer):
-    one-click USB installer for PCs with an **NVIDIA RTX** GPU.
-  - [louij2/steamos_custom_install](https://github.com/louij2/steamos_custom_install):
-    any PC; adds support for **SATA / non-NVMe** and external drives
-    (disk picker, partition-naming fixes, `--dry-run` mode).
-
-Once SteamOS is installed, come back here — the kit runs on the machine itself
-or over SSH, your choice.
+> installed. Installing the OS, or first-time setup (Desktop Mode, SSH,
+> password)? See the [first-time guide](docs/first-steam-machine.md).
 
 ## Get the kit
 
@@ -50,27 +33,25 @@ git clone https://github.com/seguinGregory/steamos-essentials-kit.git
 cd steamos-essentials-kit
 ```
 
-## First time on a Steam Machine?
+## Quick start
 
-New to SteamOS? Do this once, on the machine itself, before installing
-anything. SSH lets you run the installer from your PC instead of typing
-everything on the machine — steps 4 and 5 are only needed for that.
+On the Steam Machine, from the kit directory (see [Get the kit](#get-the-kit)):
 
-1. **Switch to Desktop Mode**: Steam menu → Power → **Switch to Desktop**.
-   Gaming Mode has no terminal.
-2. **Open a terminal**: application launcher (bottom-left) → search
-   **Konsole**.
-3. **Set a password** for the `deck` user if you never did: `passwd`
-   (sudo asks for it).
-4. **Enable SSH**: `sudo systemctl enable --now sshd`.
-5. **Find the machine's IP**: `hostname -I` — it becomes `deck@<ip>` for
-   `--target`. Test the connection from your PC: `ssh deck@<ip>` (pick the
-   LAN IPv4 if `hostname -I` lists several).
-6. **Allow system writes** (Decky only): `sudo steamos-readonly disable`.
-   Resets on reboot — if Decky breaks after a SteamOS update, re-run it,
-   then re-run `./install.sh` (see Limitations).
+```bash
+./install.sh           # install everything (asks for confirmation)
+./install.sh -y        # no confirmation
+./install.sh --dry-run # print what would be done, write nothing
+```
 
-For unattended `--target` runs, see Requirements (passwordless sudo).
+From your PC, over SSH:
+
+```bash
+./install.sh --target deck@steam-machine -y
+```
+
+`--target` rsyncs the repo to a temporary directory on the target and runs
+`install.sh` **there** over ssh (no one-off commands sent one by one); the
+temporary directory is removed afterwards.
 
 ## What it does
 
@@ -95,40 +76,18 @@ Everything is **idempotent**: re-running changes nothing.
 ## Requirements
 
 - **SteamOS 3.x**, x86_64 (Nova ships an x86_64 bundle only).
-- For remote installs: `sshd` enabled on the target
+- **Remote installs** (`--target`): `sshd` enabled on the target
   (`sudo systemctl enable --now sshd`), plus `ssh` and `rsync` on your PC.
-- **sudo**: the official Decky installer and the Nova flatpak need root. For
-  unattended / `--target` runs, configure passwordless sudo (e.g.
-  `deck ALL=(ALL) NOPASSWD:ALL` in `/etc/sudoers.d/`) — otherwise those steps are
-  skipped with a warning and can be re-run later.
-- **Read-only rootfs**: on stock SteamOS, run `sudo steamos-readonly disable`
-  before installing Decky (its installer writes a systemd unit in `/etc`). The kit
-  files and plugins live in `~` and don't need it.
-- **Nova**: the `flathub` remote configured (for the `org.kde.Platform//6.10`
-  runtime), and Steam **closed** when registering the shortcut — see
+- **sudo**: the Decky installer and the system flatpaks need root. For
+  unattended runs, configure passwordless sudo (e.g. `deck ALL=(ALL)
+  NOPASSWD:ALL` in `/etc/sudoers.d/`) — otherwise those steps are skipped
+  with a warning and can be re-run later.
+- **Read-only rootfs**: run `sudo steamos-readonly disable` before installing
+  Decky (its installer writes a systemd unit in `/etc`). Resets on reboot.
+  The kit files and plugins live in `~` and don't need it.
+- **Nova / Moonlight**: the `flathub` remote configured. For Nova, Steam must
+  also be **closed** when registering the shortcut — see
   [Nova](#nova-streaming-client).
-- **Moonlight**: the `flathub` remote configured, and sudo (system flatpak) —
-  see [Moonlight](#moonlight-streaming-client).
-
-## Quick start
-
-On the Steam Machine, from the kit directory (see [Get the kit](#get-the-kit)):
-
-```bash
-./install.sh           # install everything (asks for confirmation)
-./install.sh -y        # no confirmation
-./install.sh --dry-run # print what would be done, write nothing
-```
-
-From your PC, over SSH:
-
-```bash
-./install.sh --target deck@steam-machine -y
-```
-
-`--target` rsyncs the repo to a temporary directory on the target and runs
-`install.sh` **there** over ssh (no one-off commands sent one by one); the
-temporary directory is removed afterwards.
 
 ## Usage
 
@@ -190,9 +149,8 @@ NOVA_VERSION=1.5.0.1 ./scripts/install_nova.sh  # pinned release (with or withou
   automatically. Switch to Desktop Mode first (`steamosctl switch-to-desktop-mode`,
   or Steam menu → Power → Switch to Desktop), close Steam (`steam -shutdown`),
   register, then switch back (`steamosctl switch-to-game-mode`). Over SSH the
-  script assumes `DISPLAY=:0` and the per-user runtime directory (verified on a
-  real target); if no graphical session can be determined it refuses with
-  instructions instead of pretending.
+  script assumes `DISPLAY=:0` and the per-user runtime directory; if no graphical
+  session can be determined it refuses with instructions instead of pretending.
 - Once registered, Nova appears in Gaming Mode as a non-Steam game and launches
   **with the controller**. For the right trackpad as a pointer: game page →
   controller icon → **Right Trackpad Behavior → As Mouse** (Nova guide).
@@ -251,11 +209,11 @@ All flags also work with `--target USER@HOST`.
   `releases/latest` URL of the official repo into a `mktemp` file before
   execution; **no sha256 pin** (unlike Nova). A compromise of that repo would
   compromise the install. Any download or execution failure is loud and blocking.
-- **Decky installer needs root** (re-execs via `sudo`, writes
-  `/etc/systemd/system/plugin_loader.service`). Without passwordless sudo or a
-  terminal, Decky is **skipped with a warning** (kit files and plugins are still
-  installed); re-run after configuring sudo.
-- **SteamOS updates** can break Decky — re-run `./install.sh` (idempotent).
+- **Decky installer needs root** (see Requirements): without passwordless sudo
+  or a terminal, Decky is **skipped with a warning** (kit files and plugins are
+  still installed); re-run after configuring sudo.
+- **SteamOS updates** can break Decky — re-run `sudo steamos-readonly disable`
+  if needed, then `./install.sh` (idempotent).
 - **`plugin_loader` restart** is a system service and may need root; the kit then
   prints the manual `sudo systemctl restart plugin_loader` command.
 - **Nova shortcut registration needs a graphical session** (it's a GUI app). Over
@@ -274,22 +232,9 @@ All flags also work with `--target USER@HOST`.
 
 ## Development
 
-Contributions are welcome: see
-[CONTRIBUTING.md](https://github.com/seguinGregory/steamos-essentials-kit/blob/main/CONTRIBUTING.md).
-The test suite is fully mocked — **no Steam Machine required** to develop and
-test.
-
-```bash
-bats tests/            # 100% local: mocked curl/sudo/systemctl/ssh/rsync/flatpak/pgrep, zero network
-shellcheck -x -P . install.sh uninstall.sh lib/*.sh scripts/*.sh
-```
-
-Environment overrides for advanced use and tests: `STEAMOS_KIT_OPT_DIR`,
-`HOMEBREW_DIR`, `DECKY_INSTALLER_URL`, `NOVA_VERSION`,
-`NOVA_REPO`/`NOVA_ASSET`/`NOVA_APP_ID`/`NOVA_RUNTIME`,
-`MOONLIGHT_APP_ID`/`MOONLIGHT_REMOTE`, `STEAM_USERDATA_DIR`,
-`STEAMOS_KIT_XDG_RUNTIME_DIR`, `DRY_RUN=1`/`ASSUME_YES=1`. Test knobs are
-documented in `tests/test_helper.bash`.
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). The test suite
+is fully mocked — **no Steam Machine required** to develop and test. Test
+commands and environment overrides are documented there.
 
 ## Privacy
 

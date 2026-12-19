@@ -47,5 +47,9 @@ CI runs exactly these two commands on every pull request.
 - The mocks and their environment knobs are documented in
   [`tests/test_helper.bash`](tests/test_helper.bash) — read it before writing a
   test.
-- Environment overrides for advanced use are listed in the README →
-  Development section.
+
+Environment overrides for advanced use and tests: `STEAMOS_KIT_OPT_DIR`,
+`HOMEBREW_DIR`, `DECKY_INSTALLER_URL`, `NOVA_VERSION`,
+`NOVA_REPO`/`NOVA_ASSET`/`NOVA_APP_ID`/`NOVA_RUNTIME`,
+`MOONLIGHT_APP_ID`/`MOONLIGHT_REMOTE`, `STEAM_USERDATA_DIR`,
+`STEAMOS_KIT_XDG_RUNTIME_DIR`, `DRY_RUN=1`/`ASSUME_YES=1`.
