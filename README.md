@@ -6,6 +6,27 @@ console-style PC): [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loa
 client with a Steam shortcut launchable from the controller. Runs locally or over
 SSH, safe to re-run.
 
+## Get the kit
+
+Download the latest release archive (no git required), verify it, extract:
+
+```bash
+curl -LO https://github.com/seguinGregory/steamos-essentials-kit/releases/latest/download/steamos-essentials-kit.tar.gz
+curl -LO https://github.com/seguinGregory/steamos-essentials-kit/releases/latest/download/steamos-essentials-kit.tar.gz.sha256
+sha256sum -c steamos-essentials-kit.tar.gz.sha256   # optional but recommended
+tar xzf steamos-essentials-kit.tar.gz
+cd steamos-essentials-kit
+```
+
+Every tagged release (`v*`) builds this archive automatically
+([workflow](.github/workflows/release.yml)); it contains the kit only (no
+tests, no CI). Alternative for developers:
+
+```bash
+git clone https://github.com/seguinGregory/steamos-essentials-kit.git
+cd steamos-essentials-kit
+```
+
 ## What it does
 
 1. **Preflight** — detects SteamOS (`/etc/os-release`), warns about `sshd` and
@@ -46,7 +67,7 @@ Everything is **idempotent**: re-running changes nothing.
 
 ## Quick start
 
-On the Steam Machine:
+On the Steam Machine, from the kit directory (see [Get the kit](#get-the-kit)):
 
 ```bash
 ./install.sh           # install everything (asks for confirmation)

@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the distributable tarball
+        run: |
+          # Kit files only: no .git, no CI, no tests. Every member is nested
+          # under steamos-essentials-kit/ so the extraction creates a single
+          # clean directory. The asset name is constant on purpose: the
+          # README links to releases/latest/download/<name>.
+          cd "$RUNNER_TEMP"
+          tar --exclude='./.git' --exclude='./.github' --exclude='./tests' \
+              --transform='s|^\.$|steamos-essentials-kit|;s|^\./|steamos-essentials-kit/|' \
+              -czf steamos-essentials-kit.tar.gz -C "$GITHUB_WORKSPACE" .
+          sha256sum steamos-essentials-kit.tar.gz \
+              > steamos-essentials-kit.tar.gz.sha256
+          tar tzf steamos-essentials-kit.tar.gz
+
+      - name: Smoke-check the archive
+        run: |
+          # Each run step starts in $GITHUB_WORKSPACE: cd next to the tarball
+          # so that sha256sum -c resolves the bare file name listed in the
+          # .sha256 against the right directory.
+          cd "$RUNNER_TEMP"
+          mkdir -p extracted
+          tar xzf steamos-essentials-kit.tar.gz -C extracted
+          test -f extracted/steamos-essentials-kit/install.sh
+          test -f extracted/steamos-essentials-kit/config/plugins.list
+          find extracted -name '*.sh' -exec bash -n {} +
+          sha256sum -c steamos-essentials-kit.tar.gz.sha256
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Idempotent: a re-run after a partial failure uploads over the
+          # existing assets instead of failing on "release already exists".
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" \
+              "$RUNNER_TEMP/steamos-essentials-kit.tar.gz" \
+              "$RUNNER_TEMP/steamos-essentials-kit.tar.gz.sha256" --clobber
+          else
+            gh release create "${{ github.ref_name }}" \
+              "$RUNNER_TEMP/steamos-essentials-kit.tar.gz" \
+              "$RUNNER_TEMP/steamos-essentials-kit.tar.gz.sha256" \
+              --title "${{ github.ref_name }}" \
+              --generate-notes
+          fi
