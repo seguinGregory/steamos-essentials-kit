@@ -1,13 +1,14 @@
 # steamos-essentials-kit
 
 Installateur unique et idempotent pour une **Steam Machine custom sous SteamOS 3.x**
-(PC HTPC) : Decky Loader + plugins + règles système de veille S3 / réveil Bluetooth +
-le plugin [`decky-padkey`](../decky-padkey) (binding manette → compte Steam).
+(PC HTPC) : Decky Loader + plugins. Pilotable en SSH.
 
 - Plan détaillé : [PLAN.md](PLAN.md)
 - Issues draftées : [docs/issues.md](docs/issues.md)
 
 ## Usage
+
+### Local (sur la Steam Machine)
 
 ```bash
 ./install.sh            # tout installer (confirmation demandée)
@@ -16,13 +17,18 @@ le plugin [`decky-padkey`](../decky-padkey) (binding manette → compte Steam).
 ./uninstall.sh [--purge-decky]
 ```
 
-Options : `--no-decky`, `--no-wake`, `--no-padkey`, `--bt-id VID:PID` (répétable),
-`--plugin-source <path|url>` (installer decky-padkey depuis un clone local en dev).
+### Remote (depuis ton PC, via SSH)
 
-## Prérequis BIOS/UEFI (à la main)
+```bash
+./install.sh --target deck@steam-machine
+```
 
-ErP/EuP = **Disabled**, Resume by USB / USB wake from S3 = **Enabled**. Si la carte
-mère coupe l'USB en S3 malgré tout : fallback = dongle Xbox 2.4 GHz ou Wake-on-LAN.
+Options : `--no-decky`, `--target user@host`.
+
+## Prérequis cible (SSH)
+
+- `sshd` actif : `sudo systemctl enable --now sshd`
+- sudo non-interactif : mot de passe setté (`passwd`) ou `NOPASSWD` dans sudoers
 
 ## Publiable
 
