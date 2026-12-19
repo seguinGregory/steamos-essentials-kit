@@ -126,6 +126,13 @@ NOVA_VERSION=1.5.0.1 ./scripts/install_nova.sh   # release épinglée (avec ou s
   dernier backup est conservé) avant l'opération, et **skip** si le raccourci
   Nova est déjà présent (détection grep sur l'app-id `com.papi_ux.Nova` dans le
   fichier binaire — pas sur le nom « Nova », qui matcherait Supernova & co).
+- **Gaming Mode : fermer Steam ne suffit pas.** `steamos-manager` relance
+  automatiquement le client Steam en Gaming Mode (constaté sur SteamOS 3).
+  Pour enregistrer le raccourci, bascule d'abord en **Desktop Mode** :
+  `steamosctl switch-to-desktop-mode` (ou menu Steam → Power → Switch to
+  Desktop), ferme Steam (`steam -shutdown`), lance le register, puis reviens
+  avec `steamosctl switch-to-game-mode`. Validé en SSH : le register fonctionne
+  avec `DISPLAY=:0` et `XDG_RUNTIME_DIR=/run/user/<uid>` positionnés par le script.
 - Une fois enregistré, Nova apparaît dans Steam Gaming Mode comme un jeu non-Steam
   et se lance **à la manette**. Pour le trackpad droit en pointeur : page du jeu dans
   Steam → icône manette → **Right Trackpad Behavior → As Mouse** (guide Nova).
