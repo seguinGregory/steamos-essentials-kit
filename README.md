@@ -6,6 +6,29 @@ console-style PC): [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loa
 client with a Steam shortcut launchable from the controller. Runs locally or over
 SSH, safe to re-run.
 
+> **This kit does not install SteamOS** — it assumes SteamOS 3.x is already
+> installed on the machine. See
+> [Installing SteamOS itself](#installing-steamos-itself-out-of-scope) if it isn't.
+
+## Installing SteamOS itself (out of scope)
+
+Installing the OS is a separate, one-time step — this kit only configures a
+machine that already runs SteamOS 3.x:
+
+- **Official image** — [Valve's SteamOS installation & recovery page](https://store.steampowered.com/steamos/download):
+  flash the recovery image to a USB stick (Rufus/Etcher), boot it, follow the
+  installer.
+- **Community installers**, for example (third-party tools built on Valve's
+  image):
+  - [28allday/steamos-nvidia-installer](https://github.com/28allday/steamos-nvidia-installer):
+    one-click USB installer for PCs with an **NVIDIA RTX** GPU.
+  - [louij2/steamos_custom_install](https://github.com/louij2/steamos_custom_install):
+    any PC; adds support for **SATA / non-NVMe** and external drives
+    (disk picker, partition-naming fixes, `--dry-run` mode).
+
+Once SteamOS is installed, come back here — the kit runs on the machine itself
+or over SSH, your choice.
+
 ## Get the kit
 
 Download the latest release archive (no git required), verify it, extract:
