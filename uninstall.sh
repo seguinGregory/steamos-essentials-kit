@@ -26,7 +26,7 @@ Options:
       --purge-decky       also remove Decky Loader itself (~/homebrew and the
                           plugin_loader service)
       --purge-nova        also remove the Nova streaming client (system flatpak;
-                          the Steam shortcut is kept, see README "Limites")
+                          the Steam shortcut is kept, see README "Limitations")
       --target USER@HOST  rsync the kit to the target and run uninstall.sh there
   -h, --help              show this help
 EOF

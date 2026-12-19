@@ -29,7 +29,7 @@ appears in Steam Gaming Mode and is launchable with the controller.
 Steam must be closed (the script refuses to run while Steam is detected).
 A graphical session is required: run this from a Desktop Mode terminal, or
 from SSH — the script then assumes DISPLAY=:0 with the per-user runtime
-directory when they are unset (see README "Limites" for the honest limits).
+directory when they are unset (see README "Limitations" for the honest limits).
 
 Options:
   -f, --force    re-register even if the Nova shortcut is already present
