@@ -23,6 +23,7 @@ jobs:
           cd "$RUNNER_TEMP"
           tar --exclude='./.git' --exclude='./.github' --exclude='./tests' \
               --exclude='./CONTRIBUTING.md' --exclude='./SECURITY.md' \
+              --exclude='./AGENTS.md' \
               --transform='s|^\.$|steamos-essentials-kit|;s|^\./|steamos-essentials-kit/|' \
               -czf steamos-essentials-kit.tar.gz -C "$GITHUB_WORKSPACE" .
           sha256sum steamos-essentials-kit.tar.gz \

@@ -100,7 +100,7 @@ temporary directory is removed afterwards.
 
 ### Plugins
 
-`config/plugins.list` format: `owner/repo|on|off|description` (`#` = comment).
+`config/plugins.list` format: `<owner/repo>|<on|off>|<description>` (`#` = comment).
 
 | Plugin | State | Note |
 |---|---|---|

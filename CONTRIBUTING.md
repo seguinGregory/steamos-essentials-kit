@@ -31,9 +31,10 @@ CI runs exactly these two commands on every pull request.
 
 ## Conventions
 
-- **Commits**: Conventional Commits, no scope, imperative subject of 72
-  characters at most, no `Co-authored-by` trailer. One commit per feature,
-  implementation + tests + docs together.
+- **Commits**: Conventional Commits; a scope is welcome (e.g.
+  `feat(nova): …`). Imperative subject of 72 characters at most, no
+  `Co-authored-by` trailer. One commit per feature, implementation + tests
+  + docs together.
 - **Language**: comments, docstrings and documentation in English.
 - **Scope**: keep changes focused; a wider refactor goes in a dedicated
   commit or PR, called out in the description.
