@@ -19,7 +19,9 @@ jobs:
       # CONTRIBUTING.md); shellcheck is checksum-verified like the Nova
       # bundle, not taken from the drifting runner image.
       - name: Install bats
-        run: npm install -g bats@1.13.0
+        # sudo: the runner user cannot symlink the man page into
+        # /usr/local/share/man (EACCES on npm install -g without it).
+        run: sudo npm install -g bats@1.13.0
 
       - name: Install shellcheck (pinned, checksum-verified)
         run: |
