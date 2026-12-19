@@ -64,3 +64,53 @@ setup() {
   [[ "$output" == *"skip: decky-steamgriddb (marked 'off'"* ]]
   [[ "$output" == *"skip: TabMaster (marked 'off'"* ]]
 }
+
+@test "check.sh without --nova skips the Nova checks (opt-in)" {
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skip: Nova (use --nova to check it)"* ]]
+  [[ "$output" == *"all checks passed"* ]]
+}
+
+@test "check.sh --nova fails when the Nova shortcut is missing" {
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  rm -rf "$STEAM_USERDATA_DIR"
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" --nova
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Nova is installed"* ]]
+  [[ "$output" == *"Nova Steam shortcut is NOT registered"* ]]
+}
+
+@test "check.sh --nova fails when Nova is not installed" {
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" --nova
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Nova is NOT installed"* ]]
+  [[ "$output" == *"Nova Steam shortcut is NOT registered"* ]]
+}
+
+@test "check.sh --nova exits 0 after a full install with Nova" {
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" --nova
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Nova is installed (com.papi_ux.Nova)"* ]]
+  [[ "$output" == *"Nova Steam shortcut is registered"* ]]
+  [[ "$output" == *"all checks passed"* ]]
+}
+
+@test "check.sh --nova does not mistake another game (Nova Drift) for the Nova shortcut" {
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  # Overwrite the registered shortcut with one that only mentions "Nova Drift".
+  printf 'AppName\nNova Drift\nExe\nflatpak run org.example.NovaDrift\n' \
+    > "$STEAM_USERDATA_DIR/mockuser/config/shortcuts.vdf"
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" --nova
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Nova is installed"* ]]
+  [[ "$output" == *"Nova Steam shortcut is NOT registered"* ]]
+}

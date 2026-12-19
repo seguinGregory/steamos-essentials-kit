@@ -58,6 +58,7 @@ setup() {
   [ "$status" -eq 0 ]
   [ -f "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" ]
   [ ! -e "$HOME/homebrew" ]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
 }
 
 @test "install.sh aborts when the confirmation is declined" {
@@ -180,4 +181,82 @@ setup() {
   [[ "$output" == *"manual fix: sudo chown -R"* ]]
   # no chown attempted without passwordless sudo
   ! grep -q '^chown ' "$MOCK_CALLS_LOG"
+}
+
+@test "install.sh without --nova does not install Nova (opt-in)" {
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Nova not requested (use --nova"* ]]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
+  ! grep -q '^flatpak install' "$MOCK_CALLS_LOG"
+  [ ! -e "$STEAM_USERDATA_DIR" ]
+}
+
+@test "install.sh --nova installs Nova and registers its Steam shortcut" {
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  [ -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
+  grep -q 'com.papi_ux.Nova' "$STEAM_USERDATA_DIR/mockuser/config/shortcuts.vdf"
+  # the Nova scripts are installed with the kit (executable) and the library without
+  [ -f "$STEAMOS_KIT_OPT_DIR/lib/nova.sh" ]
+  [ ! -x "$STEAMOS_KIT_OPT_DIR/lib/nova.sh" ]
+  [ -x "$STEAMOS_KIT_OPT_DIR/scripts/install_nova.sh" ]
+  [ -x "$STEAMOS_KIT_OPT_DIR/scripts/register_nova_shortcut.sh" ]
+}
+
+@test "install.sh --nova warns but succeeds when Steam is running during shortcut registration" {
+  export MOCK_STEAM_RUNNING=1
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  # the flatpak is installed, only the shortcut registration was refused
+  [ -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
+  [[ "$output" == *"the Nova Steam shortcut was not registered"* ]]
+  [ ! -e "$STEAM_USERDATA_DIR" ]
+}
+
+@test "install.sh --nova with sudo unavailable warns about sudo, not about Steam" {
+  export MOCK_SUDO_FAIL=1
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping the Nova installation"* ]]
+  [[ "$output" == *"Nova was not installed (see the sudo warning above)"* ]]
+  # no misleading "close Steam" track, no registration attempted
+  [[ "$output" != *"the Nova Steam shortcut was not registered"* ]]
+  ! grep -q '^flatpak run' "$MOCK_CALLS_LOG"
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
+}
+
+@test "install.sh --nova is idempotent: a second run skips install and registration" {
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 0 ]
+  # one single flatpak install and one single registration across both runs
+  [ "$(grep -c '^flatpak install' "$MOCK_CALLS_LOG")" -eq 1 ]
+  [ "$(grep -c '^flatpak run' "$MOCK_CALLS_LOG")" -eq 1 ]
+}
+
+@test "install.sh --nova fails when the Nova sha256 does not match" {
+  export MOCK_NOVA_SHA256="0000000000000000000000000000000000000000000000000000000000000000  Nova-Linux-x86_64-alpha.flatpak"
+  run bash "$KIT_ROOT/install.sh" -y --nova
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"sha256 mismatch"* ]]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
+}
+
+@test "install.sh --dry-run --nova works without flatpak in PATH" {
+  # Restricted PATH with only the tools the scripts need before their
+  # dry-run check: no flatpak, no curl, no mocks at all. --no-decky keeps
+  # the test focused on the Nova dry-run path (the Decky path has its own
+  # require_cmd curl, out of scope here).
+  local bin="$BATS_TEST_TMPDIR/no-flatpak-bin"
+  mkdir -p "$bin"
+  ln -s "$(command -v bash)" "$bin/bash"
+  ln -s "$(command -v dirname)" "$bin/dirname"
+  run env PATH="$bin" bash "$KIT_ROOT/install.sh" --dry-run -y --no-decky --nova
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[dry-run] would install Nova"* ]]
+  [[ "$output" == *"[dry-run] would run: flatpak run com.papi_ux.Nova --register-steam-shortcut"* ]]
+  [ ! -e "$STEAMOS_KIT_OPT_DIR" ]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
 }

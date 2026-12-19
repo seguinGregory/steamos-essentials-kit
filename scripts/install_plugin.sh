@@ -34,17 +34,6 @@ Environment:
 EOF
 }
 
-# github_api <url>: query the GitHub API. GITHUB_TOKEN is passed to curl via
-# stdin (curl -H @-) so the token never appears in the process arguments.
-github_api() {
-  local url=$1
-  if [ -n "${GITHUB_TOKEN:-}" ]; then
-    printf 'Authorization: Bearer %s\n' "$GITHUB_TOKEN" | curl -fsSL -H @- "$url"
-  else
-    curl -fsSL "$url"
-  fi
-}
-
 # fetch_latest_zip_url <owner/repo>: print the browser_download_url of the
 # latest release zip. Among several zip assets, the one whose name contains
 # the repository name (case-insensitive) is preferred; otherwise the first

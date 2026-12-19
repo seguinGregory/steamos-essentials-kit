@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Common helpers shared by every script of the kit: logging, a dry-run aware
 # command runner, confirmation prompt, preflight checks, idempotent file
-# installation, plugins.list parsing and remote (--target) deployment.
+# installation, plugins.list parsing, GitHub API queries and remote
+# (--target) deployment.
 #
 # This file is meant to be sourced, not executed.
 
@@ -19,6 +20,17 @@ ko()   { printf 'KO   : %s\n' "$*" >&2; }
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+# github_api <url>: query the GitHub API. GITHUB_TOKEN is passed to curl via
+# stdin (curl -H @-) so the token never appears in the process arguments.
+github_api() {
+  local url=$1
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    printf 'Authorization: Bearer %s\n' "$GITHUB_TOKEN" | curl -fsSL -H @- "$url"
+  else
+    curl -fsSL "$url"
+  fi
 }
 
 # run <cmd> [args...]: execute cmd, or only print it when DRY_RUN=1.

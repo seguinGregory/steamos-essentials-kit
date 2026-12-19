@@ -15,6 +15,24 @@
 #   MOCK_SSH_REMOTE_RC=N         the remote script execution exits with N
 #   MOCK_RSYNC_FAIL=1            mock rsync fails
 #   MOCK_CURL_FAIL_URL=SUBSTR    mock curl fails for URLs containing SUBSTR
+#   MOCK_STEAM_RUNNING=1         mock pgrep reports Steam as running
+#   MOCK_PGREP_MATCH=NAME        mock pgrep only matches args containing NAME
+#                                (simulates one specific Steam process, e.g. reaper)
+#   MOCK_FLATPAK_INSTALL_FAIL=1  mock flatpak install fails
+#   MOCK_FLATPAK_INSTALL_NO_MARK=1  mock flatpak install exits 0 without marking
+#                                the app installed (post-install check branch)
+#   MOCK_FLATPAK_RUN_FAIL=1      mock flatpak run fails
+#   MOCK_FLATPAK_UNINSTALL_FAIL=1  mock flatpak uninstall fails
+#   MOCK_FLATPAK_NO_RUNTIME=1    mock flatpak install does not pull the KDE runtime
+#   MOCK_FLATPAK_REMOTES=...     mock flatpak remotes list (default: flathub)
+#   MOCK_FLATPAK_REGISTER_NOWRITE=1  mock register-steam-shortcut exits 0 without
+#                                writing the shortcut
+#   MOCK_NOVA_SHA256=...         custom content served for the Nova .sha256 asset
+#
+# setup_kit_env also isolates the Nova/Steam surface: STEAM_USERDATA_DIR points
+# into the temporary HOME, STEAMOS_KIT_XDG_RUNTIME_DIR at an existing temporary
+# directory (so the graphical-session detection is deterministic) and DISPLAY /
+# XDG_RUNTIME_DIR are unset (no inherited session leaks into the tests).
 
 KIT_ROOT=$(cd "$BATS_TEST_DIRNAME/.." && pwd)
 
@@ -31,6 +49,13 @@ setup_kit_env() {
   export MOCK_CALLS_LOG="$BATS_TEST_TMPDIR/calls.log"
   : > "$MOCK_CALLS_LOG"
   export MOCK_FIXTURES="$BATS_TEST_DIRNAME/fixtures"
+  export STEAM_USERDATA_DIR="$HOME/.local/share/Steam/userdata"
+  export STEAMOS_KIT_XDG_RUNTIME_DIR="$BATS_TEST_TMPDIR/xdg-runtime"
+  mkdir -p "$STEAMOS_KIT_XDG_RUNTIME_DIR"
+  # No inherited graphical session: the tests control DISPLAY themselves.
+  unset DISPLAY XDG_RUNTIME_DIR
+  export MOCK_FLATPAK_STATE="$BATS_TEST_TMPDIR/flatpak-state"
+  mkdir -p "$MOCK_FLATPAK_STATE/installed"
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   write_mocks "$BATS_TEST_TMPDIR/bin"
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
@@ -100,6 +125,16 @@ case "$url" in
         printf '%s\n' '{"tag_name":"v1.0.0","assets":[{"name":"plugin.zip","browser_download_url":"https://mock.local/bad-plugin.zip"}]}'
         exit 0
         ;;
+      papi-ux/nova)
+        # Latest stable Nova release with the flatpak bundle + its sha256.
+        printf '%s\n' '{"tag_name":"v1.5.0.1","assets":[{"name":"Nova-Linux-x86_64-alpha.flatpak","browser_download_url":"https://mock.local/Nova-Linux-x86_64-alpha.flatpak"},{"name":"Nova-Linux-x86_64-alpha.flatpak.sha256","browser_download_url":"https://mock.local/Nova-Linux-x86_64-alpha.flatpak.sha256"}]}'
+        exit 0
+        ;;
+      papi-ux/nova-no-sha)
+        # Nova release WITHOUT the .sha256 asset: the install must be refused.
+        printf '%s\n' '{"tag_name":"v1.5.0.1","assets":[{"name":"Nova-Linux-x86_64-alpha.flatpak","browser_download_url":"https://mock.local/Nova-Linux-x86_64-alpha.flatpak"}]}'
+        exit 0
+        ;;
       *)
         printf 'curl: (22) The requested URL returned error: 404\n' >&2
         exit 22
@@ -120,6 +155,23 @@ case "$url" in
     ;;
   *mock.local/bad-plugin.zip)
     src="$MOCK_FIXTURES/no-plugin-json.zip"
+    ;;
+  # Nova assets. The .sha256 patterns must come first: the bundle URL is a
+  # substring of the checksum URL. The pinned-version URLs (github.com
+  # releases/download) serve the same fixtures.
+  *Nova-Linux-x86_64-alpha.flatpak.sha256)
+    if [ -n "${MOCK_NOVA_SHA256:-}" ]; then
+      if [ -n "$out" ]; then
+        printf '%s\n' "$MOCK_NOVA_SHA256" > "$out"
+      else
+        printf '%s\n' "$MOCK_NOVA_SHA256"
+      fi
+      exit 0
+    fi
+    src="$MOCK_FIXTURES/Nova-Linux-x86_64-alpha.flatpak.sha256"
+    ;;
+  *Nova-Linux-x86_64-alpha.flatpak)
+    src="$MOCK_FIXTURES/Nova-Linux-x86_64-alpha.flatpak"
     ;;
   *)
     printf 'mock curl: unhandled URL %s\n' "$url" >&2
@@ -245,5 +297,110 @@ last="${!#}"
 chmod -R u+w "$last"
 EOF
 
-  chmod +x "$bindir/curl" "$bindir/sudo" "$bindir/systemctl" "$bindir/ssh" "$bindir/rsync" "$bindir/chown"
+  # Mock flatpak: state lives in $MOCK_FLATPAK_STATE/installed as one marker
+  # file per ref (slashes replaced by underscores). The mock only knows the
+  # Nova app id and the KDE runtime; every call is logged.
+  cat > "$bindir/flatpak" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'flatpak %s\n' "$*" >> "$MOCK_CALLS_LOG"
+state=${MOCK_FLATPAK_STATE:?}/installed
+marker() { printf '%s/%s\n' "$state" "${1//\//_}"; }
+cmd=${1:-}
+if [ "$#" -gt 0 ]; then
+  shift
+fi
+case "$cmd" in
+  info)
+    [ "$#" -gt 0 ] || exit 1
+    ref="${!#}"
+    [ -f "$(marker "$ref")" ]
+    ;;
+  remotes)
+    printf '%s\n' "${MOCK_FLATPAK_REMOTES-flathub}"
+    ;;
+  install)
+    if [ "${MOCK_FLATPAK_INSTALL_FAIL:-0}" = "1" ]; then
+      printf 'mock flatpak: install failed (mocked)\n' >&2
+      exit 1
+    fi
+    # The bundle file is the last argument; refuse when it does not exist
+    # (a real flatpak would fail the same way).
+    [ "$#" -gt 0 ] || exit 1
+    bundle="${!#}"
+    if [ ! -f "$bundle" ]; then
+      printf 'mock flatpak: bundle not found: %s\n' "$bundle" >&2
+      exit 1
+    fi
+    if [ "${MOCK_FLATPAK_INSTALL_NO_MARK:-0}" != "1" ]; then
+      touch "$(marker 'com.papi_ux.Nova')"
+      if [ "${MOCK_FLATPAK_NO_RUNTIME:-0}" != "1" ]; then
+        touch "$(marker 'org.kde.Platform//6.10')"
+      fi
+    fi
+    ;;
+  run)
+    if [ "${MOCK_FLATPAK_RUN_FAIL:-0}" = "1" ]; then
+      printf 'mock flatpak: run failed (mocked)\n' >&2
+      exit 1
+    fi
+    case " $* " in
+      *" --register-steam-shortcut "*)
+        if [ "${MOCK_FLATPAK_REGISTER_NOWRITE:-0}" != "1" ]; then
+          # Nova edits the existing shortcuts.vdf when there is one,
+          # otherwise it creates one for the current user.
+          target=""
+          for f in "$STEAM_USERDATA_DIR"/*/config/shortcuts.vdf; do
+            if [ -f "$f" ]; then
+              target=$f
+              break
+            fi
+          done
+          if [ -z "$target" ]; then
+            mkdir -p "$STEAM_USERDATA_DIR/mockuser/config"
+            target="$STEAM_USERDATA_DIR/mockuser/config/shortcuts.vdf"
+          fi
+          printf 'AppName\nNova\nExe\nflatpak run com.papi_ux.Nova --standalone\n' >> "$target"
+        fi
+        ;;
+    esac
+    ;;
+  uninstall)
+    if [ "${MOCK_FLATPAK_UNINSTALL_FAIL:-0}" = "1" ]; then
+      printf 'mock flatpak: uninstall failed (mocked)\n' >&2
+      exit 1
+    fi
+    [ "$#" -gt 0 ] || exit 1
+    ref="${!#}"
+    rm -f "$(marker "$ref")"
+    ;;
+  *)
+    printf 'mock flatpak: unsupported command %s\n' "$cmd" >&2
+    exit 1
+    ;;
+esac
+EOF
+
+  # Mock pgrep: reports Steam as running when MOCK_STEAM_RUNNING=1, or only
+  # for the process named in MOCK_PGREP_MATCH (e.g. reaper).
+  cat > "$bindir/pgrep" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'pgrep %s\n' "$*" >> "$MOCK_CALLS_LOG"
+if [ "${MOCK_STEAM_RUNNING:-0}" = "1" ]; then
+  printf '4242\n'
+  exit 0
+fi
+if [ -n "${MOCK_PGREP_MATCH:-}" ]; then
+  case " $* " in
+    *" $MOCK_PGREP_MATCH "*)
+      printf '4242\n'
+      exit 0
+      ;;
+  esac
+fi
+exit 1
+EOF
+
+  chmod +x "$bindir/curl" "$bindir/sudo" "$bindir/systemctl" "$bindir/ssh" "$bindir/rsync" "$bindir/chown" "$bindir/flatpak" "$bindir/pgrep"
 }

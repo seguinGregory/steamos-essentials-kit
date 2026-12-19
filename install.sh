@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# steamos-essentials-kit installer: Decky Loader + kit plugins on SteamOS 3.x.
-# Idempotent: re-running it is a no-op when nothing changed. Can deploy and
-# run itself on a remote machine with --target user@host.
+# steamos-essentials-kit installer: Decky Loader + kit plugins, plus the Nova
+# streaming client on demand (--nova). Idempotent: re-running it is a no-op
+# when nothing changed. Can deploy and run itself on a remote machine with
+# --target user@host.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -9,6 +10,8 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/lib/common.sh"
 # shellcheck source=lib/decky.sh
 source "$SCRIPT_DIR/lib/decky.sh"
+# shellcheck source=lib/nova.sh
+source "$SCRIPT_DIR/lib/nova.sh"
 
 usage() {
   cat <<'EOF'
@@ -16,24 +19,28 @@ Usage: install.sh [options]
 
 Install the steamos-essentials-kit (Decky Loader + plugins) on this machine,
 or deploy the kit to a remote Steam Machine over SSH and run the installer
-there.
+there. The Nova streaming client is opt-in: pass --nova to also install it
+(system flatpak + Steam shortcut).
 
 Options:
   -y, --yes               do not ask for confirmation
       --dry-run           print what would be done without writing anything
       --no-decky          skip Decky Loader and plugin installation (kit files only)
+      --nova              also install the Nova streaming client (flatpak + Steam shortcut)
       --target USER@HOST  rsync the kit to the target and run install.sh there
   -h, --help              show this help
 
 The kit only writes inside /opt/steamos-essentials-kit (or
 ~/.local/share/steamos-essentials-kit when /opt is not writable) and ~,
-plus transient files in /tmp (cleaned up). Note: the official Decky
-installer itself writes a systemd unit in /etc via sudo.
+plus transient files in /tmp (cleaned up). Exceptions: the official Decky
+installer writes a systemd unit in /etc via sudo, and Nova installs a
+*system* flatpak via sudo and registers a Steam shortcut in
+~/.local/share/Steam (via Nova's own registration mechanism).
 EOF
 }
 
 main() {
-  local assume_yes=0 no_decky=0 target=""
+  local assume_yes=0 no_decky=0 with_nova=0 target=""
   local -a forward=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -47,6 +54,10 @@ main() {
         ;;
       --no-decky)
         no_decky=1
+        forward+=("$1")
+        ;;
+      --nova)
+        with_nova=1
         forward+=("$1")
         ;;
       --target)
@@ -83,7 +94,7 @@ main() {
   # Executables get mode 0755 so they can be run directly once installed;
   # libraries and config stay 0644.
   local f mode
-  for f in install.sh uninstall.sh lib/common.sh lib/decky.sh config/plugins.list scripts/install_plugin.sh scripts/check.sh; do
+  for f in install.sh uninstall.sh lib/common.sh lib/decky.sh lib/nova.sh config/plugins.list scripts/install_plugin.sh scripts/install_nova.sh scripts/register_nova_shortcut.sh scripts/check.sh; do
     mode=0644
     case "$f" in
       install.sh|uninstall.sh|scripts/*.sh) mode=0755 ;;
@@ -100,7 +111,44 @@ main() {
     install_decky_and_plugins
   fi
 
+  if [ "$with_nova" = "1" ]; then
+    install_nova_and_shortcut
+  else
+    log "Nova not requested (use --nova to install the Nova streaming client)"
+  fi
+
   log "done. Verify the installation with: $opt/scripts/check.sh"
+}
+
+# install_nova_and_shortcut: install the Nova streaming client (system
+# flatpak, sha256-verified, scripts/install_nova.sh), then register its Steam
+# shortcut via Nova's own mechanism (scripts/register_nova_shortcut.sh).
+# Returns 1 when the flatpak install failed (like a plugin failure: the
+# install aborts). A skip for missing sudo (install_nova.sh exit code 2)
+# shows the sudo-oriented warning, NOT the Steam-closed one; a shortcut
+# registration failure (Steam running, no graphical session) is a warning
+# only — re-run scripts/register_nova_shortcut.sh later with Steam closed.
+install_nova_and_shortcut() {
+  local rc=0
+  bash "$SCRIPT_DIR/scripts/install_nova.sh" || rc=$?
+  case "$rc" in
+    0)
+      if ! bash "$SCRIPT_DIR/scripts/register_nova_shortcut.sh"; then
+        warn "the Nova Steam shortcut was not registered — close Steam completely, then run:"
+        warn "  scripts/register_nova_shortcut.sh"
+      fi
+      ;;
+    2)
+      # Skipped for missing sudo: install_nova.sh already explained the cause.
+      warn "Nova was not installed (see the sudo warning above) — configure sudo,"
+      warn "then re-run ./install.sh --nova (idempotent)"
+      ;;
+    *)
+      warn "the Nova installation failed — fix the cause and re-run ./install.sh (idempotent)"
+      return 1
+      ;;
+  esac
+  return 0
 }
 
 # install_decky_and_plugins: install Decky Loader (unless already present),

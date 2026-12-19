@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Diagnostic for the steamos-essentials-kit: verify that Decky Loader is
 # installed and active, that the kit plugins are present, and report the
-# Decky version. The exit status is non-zero when any check fails.
+# Decky version. With --nova, also verify that the Nova streaming client is
+# installed with its Steam shortcut. The exit status is non-zero when any
+# check fails.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -9,10 +11,36 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/../lib/common.sh"
 # shellcheck source=lib/decky.sh
 source "$SCRIPT_DIR/../lib/decky.sh"
+# shellcheck source=lib/nova.sh
+source "$SCRIPT_DIR/../lib/nova.sh"
 
 PLUGINS_LIST=${STEAMOS_KIT_PLUGINS_LIST:-"$SCRIPT_DIR/../config/plugins.list"}
 
+usage() {
+  cat <<'EOF'
+Usage: check.sh [options]
+
+Verify the steamos-essentials-kit installation (Decky Loader, kit plugins).
+Exit status is non-zero when any check fails. The Nova streaming client
+(system flatpak + Steam shortcut) is only checked when --nova is passed.
+
+Options:
+      --nova      also check the Nova streaming client (flatpak + shortcut)
+  -h, --help      show this help
+EOF
+}
+
 main() {
+  local with_nova=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --nova)      with_nova=1 ;;
+      -h|--help)   usage; return 0 ;;
+      *)           die "unknown argument: $1 (see --help)" ;;
+    esac
+    shift
+  done
+
   local rc=0
 
   log "steamos-essentials-kit diagnostic"
@@ -69,6 +97,25 @@ main() {
         rc=1
       fi
     done < <(read_plugins "$PLUGINS_LIST")
+  fi
+
+  # 5. Nova streaming client (system flatpak + Steam shortcut), only when
+  #    --nova was passed (Nova is opt-in).
+  if [ "$with_nova" != "1" ]; then
+    info "skip: Nova (use --nova to check it)"
+  else
+    if nova_installed; then
+      ok "Nova is installed ($NOVA_APP_ID)"
+    else
+      ko "Nova is NOT installed (expected the system flatpak $NOVA_APP_ID — run scripts/install_nova.sh)"
+      rc=1
+    fi
+    if nova_shortcut_present; then
+      ok "Nova Steam shortcut is registered"
+    else
+      ko "Nova Steam shortcut is NOT registered (run scripts/register_nova_shortcut.sh with Steam closed)"
+      rc=1
+    fi
   fi
 
   if [ "$rc" -eq 0 ]; then

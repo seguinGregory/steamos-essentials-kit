@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # steamos-essentials-kit uninstaller: remove the kit files and the kit
 # plugins (the ones marked "on" in config/plugins.list). With --purge-decky,
-# also remove Decky Loader itself. Idempotent: re-running it is a no-op.
+# also remove Decky Loader itself; with --purge-nova, also remove the Nova
+# streaming client (system flatpak). Idempotent: re-running it is a no-op.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -9,6 +10,8 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/lib/common.sh"
 # shellcheck source=lib/decky.sh
 source "$SCRIPT_DIR/lib/decky.sh"
+# shellcheck source=lib/nova.sh
+source "$SCRIPT_DIR/lib/nova.sh"
 
 usage() {
   cat <<'EOF'
@@ -22,13 +25,15 @@ Options:
       --dry-run           print what would be done without writing anything
       --purge-decky       also remove Decky Loader itself (~/homebrew and the
                           plugin_loader service)
+      --purge-nova        also remove the Nova streaming client (system flatpak;
+                          the Steam shortcut is kept, see README "Limites")
       --target USER@HOST  rsync the kit to the target and run uninstall.sh there
   -h, --help              show this help
 EOF
 }
 
 main() {
-  local assume_yes=0 purge=0 target=""
+  local assume_yes=0 purge=0 purge_nova=0 target=""
   local -a forward=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -42,6 +47,10 @@ main() {
         ;;
       --purge-decky)
         purge=1
+        forward+=("$1")
+        ;;
+      --purge-nova)
+        purge_nova=1
         forward+=("$1")
         ;;
       --target)
@@ -127,6 +136,12 @@ main() {
     decky_purge
   else
     log "Decky Loader kept installed (use --purge-decky to remove it too)"
+  fi
+
+  if [ "$purge_nova" = "1" ]; then
+    nova_purge
+  elif nova_installed; then
+    log "Nova kept installed (use --purge-nova to remove it too)"
   fi
 
   log "uninstall done"
