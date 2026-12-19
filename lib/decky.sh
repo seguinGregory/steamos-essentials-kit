@@ -107,6 +107,31 @@ decky_install() {
   fi
 }
 
+# decky_ensure_plugins_writable: the official Decky installer runs as root
+# after its sudo re-exec and can leave $PLUGINS_DIR owned by root, which
+# makes every plugin install fail with "Permission denied" (observed on a
+# real SteamOS 3 target). Take the directory back when passwordless sudo is
+# available; otherwise warn with the manual command and let the plugin
+# installs fail loudly. No-op when the directory does not exist yet or is
+# already writable.
+decky_ensure_plugins_writable() {
+  [ -d "$PLUGINS_DIR" ] || return 0
+  [ -w "$PLUGINS_DIR" ] && return 0
+  local user
+  user=$(id -un)
+  if sudo -n true 2>/dev/null; then
+    log "plugin directory $PLUGINS_DIR is not writable — taking it back via sudo"
+    if ! run sudo chown -R "$user" "$PLUGINS_DIR"; then
+      warn "failed to chown $PLUGINS_DIR — plugin installs will fail"
+      warn "manual fix: sudo chown -R $user $PLUGINS_DIR"
+    fi
+  else
+    warn "plugin directory $PLUGINS_DIR is not writable (owned by root?) and"
+    warn "passwordless sudo is unavailable. Plugin installs will fail."
+    warn "manual fix: sudo chown -R $user $PLUGINS_DIR"
+  fi
+}
+
 # decky_restart: restart the plugin_loader systemd service so that Decky picks
 # up newly installed plugins. The unit is a *system* service (the official
 # installer writes /etc/systemd/system/plugin_loader.service), so try

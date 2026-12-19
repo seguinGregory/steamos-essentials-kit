@@ -117,6 +117,7 @@ install_decky_and_plugins() {
   if [ "$DECKY_JUST_INSTALLED" = "1" ]; then
     changed=1
   fi
+  decky_ensure_plugins_writable
 
   local repo state name dest
   while IFS='|' read -r repo state name; do

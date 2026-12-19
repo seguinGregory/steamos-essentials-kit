@@ -144,3 +144,40 @@ setup() {
   ! grep -q '^rsync ' "$MOCK_CALLS_LOG"
   ! grep -qF "rm -rf" "$MOCK_CALLS_LOG"
 }
+
+@test "install.sh takes back a root-owned plugins directory via sudo" {
+  # The official Decky installer runs as root after its sudo re-exec and can
+  # leave ~/homebrew/plugins owned by root (observed on a real SteamOS
+  # target). Simulate it: Decky already installed, plugins dir not writable.
+  mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins"
+  printf 'fake PluginLoader binary\n' > "$HOME/homebrew/services/PluginLoader"
+  printf 'v4.0.0-mock\n' > "$HOME/homebrew/services/.loader.version"
+  touch "$MOCK_SYSTEMCTL_STATE/plugin_loader.service.present"
+  touch "$MOCK_SYSTEMCTL_STATE/plugin_loader.service.active"
+  chmod 0555 "$HOME/homebrew/plugins"
+  [ ! -w "$HOME/homebrew/plugins" ]
+
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"taking it back via sudo"* ]]
+  grep -q '^chown ' "$MOCK_CALLS_LOG"
+  # the mock chown made the directory writable: plugins could be installed
+  [ -f "$HOME/homebrew/plugins/Decky-Framegen/plugin.json" ]
+  [ -f "$HOME/homebrew/plugins/hltb-for-deck/plugin.json" ]
+}
+
+@test "install.sh warns with the manual chown when a root-owned plugins directory has no sudo" {
+  mkdir -p "$HOME/homebrew/services" "$HOME/homebrew/plugins"
+  printf 'fake PluginLoader binary\n' > "$HOME/homebrew/services/PluginLoader"
+  printf 'v4.0.0-mock\n' > "$HOME/homebrew/services/.loader.version"
+  touch "$MOCK_SYSTEMCTL_STATE/plugin_loader.service.present"
+  touch "$MOCK_SYSTEMCTL_STATE/plugin_loader.service.active"
+  chmod 0555 "$HOME/homebrew/plugins"
+  export MOCK_SUDO_FAIL=1
+
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"manual fix: sudo chown -R"* ]]
+  # no chown attempted without passwordless sudo
+  ! grep -q '^chown ' "$MOCK_CALLS_LOG"
+}

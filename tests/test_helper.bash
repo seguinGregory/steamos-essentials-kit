@@ -3,11 +3,12 @@
 #
 # setup_kit_env isolates every test: temporary HOME, temporary kit install
 # directory, fake SteamOS os-release, and mock binaries (curl, sudo,
-# systemctl, ssh, rsync) prepended to PATH so that no test ever touches the
-# real system or the network.
+# systemctl, ssh, rsync, chown) prepended to PATH so that no test ever
+# touches the real system or the network.
 #
 # The mocks are pilotable through environment variables:
 #   MOCK_SUDO_FAIL=1             mock sudo always fails (no passwordless sudo)
+#   MOCK_CHOWN_FAIL=1            mock chown fails (operation not permitted)
 #   MOCK_SYSTEMCTL_RESTART_FAIL=1  mock systemctl restart/start fails
 #   MOCK_SSH_FAIL_MKTEMP=1       the ssh mktemp probe fails
 #   MOCK_SSH_MKTEMP_OUTPUT=...   custom stdout for the mktemp probe (motd test)
@@ -228,5 +229,21 @@ fi
 exit 0
 EOF
 
-  chmod +x "$bindir/curl" "$bindir/sudo" "$bindir/systemctl" "$bindir/ssh" "$bindir/rsync"
+  # Mock chown: a real chown needs root, which tests do not have. Simulate a
+  # successful root chown by making the target path user-writable instead,
+  # and log the call so tests can assert it happened. Fails when
+  # MOCK_CHOWN_FAIL=1.
+  cat > "$bindir/chown" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'chown %s\n' "$*" >> "$MOCK_CALLS_LOG"
+if [ "${MOCK_CHOWN_FAIL:-0}" = "1" ]; then
+  printf 'mock chown: operation not permitted (mocked)\n' >&2
+  exit 1
+fi
+last="${!#}"
+chmod -R u+w "$last"
+EOF
+
+  chmod +x "$bindir/curl" "$bindir/sudo" "$bindir/systemctl" "$bindir/ssh" "$bindir/rsync" "$bindir/chown"
 }
