@@ -85,8 +85,6 @@ temporary directory is removed afterwards.
 |---|---|---|
 | `xXJSONDeruloXx/Decky-Framegen` | `on` | frame generation overlay (OptiScaler) |
 | `morwy/hltb-for-deck` | `on` | HowLongToBeat integration |
-| `SteamGridDB/decky-steamgriddb` | `off` | no GitHub release zip — install from the Decky store |
-| `EmuDeck/TabMaster` | `off` | no GitHub release zip — build from source |
 
 Install a plugin manually:
 
@@ -194,8 +192,6 @@ All flags also work with `--target USER@HOST`.
 - **SteamOS updates** can break Decky — re-run `./install.sh` (idempotent).
 - **`plugin_loader` restart** is a system service and may need root; the kit then
   prints the manual `sudo systemctl restart plugin_loader` command.
-- Plugins without a GitHub release zip (SteamGridDB, TabMaster) are `off` by
-  default; forcing them fails cleanly with "no .zip asset".
 - **Nova shortcut registration needs a graphical session** (it's a GUI app). Over
   SSH the script assumes `DISPLAY=:0` + the user runtime dir when unset (override:
   `STEAMOS_KIT_XDG_RUNTIME_DIR`); if it still fails (exotic gamescope/Wayland

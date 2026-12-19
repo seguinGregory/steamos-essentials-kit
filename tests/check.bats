@@ -56,13 +56,24 @@ setup() {
   [[ "$output" == *"plugin_loader.service is not active"* ]]
 }
 
-@test "check.sh does not require plugins marked off" {
-  run bash "$KIT_ROOT/install.sh" -y
+@test "install.sh and check.sh skip plugins marked off" {
+  # A kit copy with an extra "off" entry: install.sh reads its own
+  # config/plugins.list, check.sh honors STEAMOS_KIT_PLUGINS_LIST. If the
+  # install skip broke, the mock curl would 404 on the unknown repo and the
+  # install would fail.
+  local kit_copy="$BATS_TEST_TMPDIR/kit-off"
+  mkdir -p "$kit_copy"
+  cp -r "$KIT_ROOT/." "$kit_copy/"
+  rm -rf "$kit_copy/.git"
+  printf 'example/off-plugin|off|must be skipped by install and check\n' >> "$kit_copy/config/plugins.list"
+  run bash "$kit_copy/install.sh" -y
   [ "$status" -eq 0 ]
-  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh"
+  [ ! -d "$HOME/homebrew/plugins/off-plugin" ]
+  run env STEAMOS_KIT_PLUGINS_LIST="$kit_copy/config/plugins.list" \
+    bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"skip: decky-steamgriddb (marked 'off'"* ]]
-  [[ "$output" == *"skip: TabMaster (marked 'off'"* ]]
+  [[ "$output" == *"skip: off-plugin (marked 'off'"* ]]
+  [[ "$output" == *"all checks passed"* ]]
 }
 
 @test "check.sh without --nova skips the Nova checks (opt-in)" {

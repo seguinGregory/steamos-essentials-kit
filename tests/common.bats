@@ -64,18 +64,16 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"xXJSONDeruloXx/Decky-Framegen|on|Decky-Framegen"* ]]
   [[ "$output" == *"morwy/hltb-for-deck|on|hltb-for-deck"* ]]
-  [[ "$output" == *"SteamGridDB/decky-steamgriddb|off|decky-steamgriddb"* ]]
-  [[ "$output" == *"EmuDeck/TabMaster|off|TabMaster"* ]]
-  # comments and blank lines are skipped: exactly 4 entries
-  [ "$(printf '%s\n' "$output" | grep -c '|')" -eq 4 ]
+  # comments and blank lines are skipped: exactly 2 entries
+  [ "$(printf '%s\n' "$output" | grep -c '|')" -eq 2 ]
 }
 
 @test "read_plugins skips comments, blank lines and trims whitespace" {
   local list="$BATS_TEST_TMPDIR/plugins.list"
-  printf '# comment\n\n  owner/repo | on | description with spaces\n' > "$list"
+  printf '# comment\n\n  owner/repo | on | description with spaces\nother/project|off|not enabled\n' > "$list"
   run bash -c "source '$KIT_ROOT/lib/common.sh'; read_plugins '$list'"
   [ "$status" -eq 0 ]
-  [ "$output" = "owner/repo|on|repo" ]
+  [ "$output" = $'owner/repo|on|repo\nother/project|off|project' ]
 }
 
 @test "read_plugins warns on an invalid state and treats it as off" {
