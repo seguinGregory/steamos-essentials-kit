@@ -27,6 +27,28 @@ git clone https://github.com/seguinGregory/steamos-essentials-kit.git
 cd steamos-essentials-kit
 ```
 
+## First time on a Steam Machine?
+
+New to SteamOS? Do this once, on the machine itself, before installing
+anything. SSH lets you run the installer from your PC instead of typing
+everything on the machine — steps 4 and 5 are only needed for that.
+
+1. **Switch to Desktop Mode**: Steam menu → Power → **Switch to Desktop**.
+   Gaming Mode has no terminal.
+2. **Open a terminal**: application launcher (bottom-left) → search
+   **Konsole**.
+3. **Set a password** for the `deck` user if you never did: `passwd`
+   (sudo asks for it).
+4. **Enable SSH**: `sudo systemctl enable --now sshd`.
+5. **Find the machine's IP**: `hostname -I` — it becomes `deck@<ip>` for
+   `--target`. Test the connection from your PC: `ssh deck@<ip>` (pick the
+   LAN IPv4 if `hostname -I` lists several).
+6. **Allow system writes** (Decky only): `sudo steamos-readonly disable`.
+   Resets on reboot — if Decky breaks after a SteamOS update, re-run it,
+   then re-run `./install.sh` (see Limitations).
+
+For unattended `--target` runs, see Requirements (passwordless sudo).
+
 ## What it does
 
 1. **Preflight** — detects SteamOS (`/etc/os-release`), warns about `sshd` and
