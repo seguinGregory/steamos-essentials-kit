@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # steamos-essentials-kit installer: Decky Loader + kit plugins, plus the Nova
-# streaming client on demand (--nova). Idempotent: re-running it is a no-op
-# when nothing changed. Can deploy and run itself on a remote machine with
-# --target user@host.
+# and Moonlight streaming clients on demand (--nova, --moonlight). Idempotent:
+# re-running it is a no-op when nothing changed. Can deploy and run itself on
+# a remote machine with --target user@host.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -12,6 +12,8 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/decky.sh"
 # shellcheck source=lib/nova.sh
 source "$SCRIPT_DIR/lib/nova.sh"
+# shellcheck source=lib/moonlight.sh
+source "$SCRIPT_DIR/lib/moonlight.sh"
 
 usage() {
   cat <<'EOF'
@@ -19,14 +21,16 @@ Usage: install.sh [options]
 
 Install the steamos-essentials-kit (Decky Loader + plugins) on this machine,
 or deploy the kit to a remote Steam Machine over SSH and run the installer
-there. The Nova streaming client is opt-in: pass --nova to also install it
-(system flatpak + Steam shortcut).
+there. The Nova and Moonlight streaming clients are opt-in: pass --nova or
+--moonlight to also install them (system flatpaks; Nova also registers its
+Steam shortcut).
 
 Options:
   -y, --yes               do not ask for confirmation
       --dry-run           print what would be done without writing anything
       --no-decky          skip Decky Loader and plugin installation (kit files only)
       --nova              also install the Nova streaming client (flatpak + Steam shortcut)
+      --moonlight         also install the Moonlight streaming client (flatpak from flathub)
       --target USER@HOST  rsync the kit to the target and run install.sh there
   -h, --help              show this help
 
@@ -40,7 +44,7 @@ EOF
 }
 
 main() {
-  local assume_yes=0 no_decky=0 with_nova=0 target=""
+  local assume_yes=0 no_decky=0 with_nova=0 with_moonlight=0 target=""
   local -a forward=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -58,6 +62,10 @@ main() {
         ;;
       --nova)
         with_nova=1
+        forward+=("$1")
+        ;;
+      --moonlight)
+        with_moonlight=1
         forward+=("$1")
         ;;
       --target)
@@ -94,7 +102,7 @@ main() {
   # Executables get mode 0755 so they can be run directly once installed;
   # libraries and config stay 0644.
   local f mode
-  for f in install.sh uninstall.sh lib/common.sh lib/decky.sh lib/nova.sh config/plugins.list scripts/install_plugin.sh scripts/install_nova.sh scripts/register_nova_shortcut.sh scripts/check.sh; do
+  for f in install.sh uninstall.sh lib/common.sh lib/decky.sh lib/nova.sh lib/moonlight.sh config/plugins.list scripts/install_plugin.sh scripts/install_nova.sh scripts/register_nova_shortcut.sh scripts/install_moonlight.sh scripts/check.sh; do
     mode=0644
     case "$f" in
       install.sh|uninstall.sh|scripts/*.sh) mode=0755 ;;
@@ -115,6 +123,12 @@ main() {
     install_nova_and_shortcut
   else
     log "Nova not requested (use --nova to install the Nova streaming client)"
+  fi
+
+  if [ "$with_moonlight" = "1" ]; then
+    install_moonlight_client
+  else
+    log "Moonlight not requested (use --moonlight to install the Moonlight streaming client)"
   fi
 
   log "done. Verify the installation with: $opt/scripts/check.sh"
@@ -200,6 +214,31 @@ install_decky_and_plugins() {
     return 1
   fi
   return 0
+}
+
+
+# install_moonlight_client: install the Moonlight streaming client (system
+# flatpak from flathub, scripts/install_moonlight.sh). Moonlight has no
+# official Steam shortcut registration, so there is no register step: the
+# user adds the shortcut once in Steam (Games > Add a Non-Steam Game).
+# Same contract as install_nova_and_shortcut: exit code 2 (missing sudo)
+# shows the sudo-oriented warning; any other failure aborts the install.
+install_moonlight_client() {
+  local rc=0
+  bash "$SCRIPT_DIR/scripts/install_moonlight.sh" || rc=$?
+  case "$rc" in
+    0)
+      ;;
+    2)
+      # Skipped for missing sudo: install_moonlight.sh already explained.
+      warn "Moonlight was not installed (see the sudo warning above) — configure sudo,"
+      warn "then re-run ./install.sh --moonlight (idempotent)"
+      ;;
+    *)
+      warn "the Moonlight installation failed — fix the cause and re-run ./install.sh (idempotent)"
+      return 1
+      ;;
+  esac
 }
 
 main "$@"

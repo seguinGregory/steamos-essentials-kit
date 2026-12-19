@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # steamos-essentials-kit uninstaller: remove the kit files and the kit
 # plugins (the ones marked "on" in config/plugins.list). With --purge-decky,
-# also remove Decky Loader itself; with --purge-nova, also remove the Nova
-# streaming client (system flatpak). Idempotent: re-running it is a no-op.
+# also remove Decky Loader itself; with --purge-nova / --purge-moonlight,
+# also remove the Nova / Moonlight streaming clients (system flatpaks).
+# Idempotent: re-running it is a no-op.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -12,6 +13,8 @@ source "$SCRIPT_DIR/lib/common.sh"
 source "$SCRIPT_DIR/lib/decky.sh"
 # shellcheck source=lib/nova.sh
 source "$SCRIPT_DIR/lib/nova.sh"
+# shellcheck source=lib/moonlight.sh
+source "$SCRIPT_DIR/lib/moonlight.sh"
 
 usage() {
   cat <<'EOF'
@@ -27,13 +30,14 @@ Options:
                           plugin_loader service)
       --purge-nova        also remove the Nova streaming client (system flatpak;
                           the Steam shortcut is kept, see README "Limitations")
+      --purge-moonlight   also remove the Moonlight streaming client (system flatpak)
       --target USER@HOST  rsync the kit to the target and run uninstall.sh there
   -h, --help              show this help
 EOF
 }
 
 main() {
-  local assume_yes=0 purge=0 purge_nova=0 target=""
+  local assume_yes=0 purge=0 purge_nova=0 purge_moonlight=0 target=""
   local -a forward=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -51,6 +55,10 @@ main() {
         ;;
       --purge-nova)
         purge_nova=1
+        forward+=("$1")
+        ;;
+      --purge-moonlight)
+        purge_moonlight=1
         forward+=("$1")
         ;;
       --target)
@@ -142,6 +150,12 @@ main() {
     nova_purge
   elif nova_installed; then
     log "Nova kept installed (use --purge-nova to remove it too)"
+  fi
+
+  if [ "$purge_moonlight" = "1" ]; then
+    moonlight_purge
+  elif moonlight_installed; then
+    log "Moonlight kept installed (use --purge-moonlight to remove it too)"
   fi
 
   log "uninstall done"

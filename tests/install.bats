@@ -216,7 +216,7 @@ setup() {
 
 @test "install.sh --nova with sudo unavailable warns about sudo, not about Steam" {
   export MOCK_SUDO_FAIL=1
-  run bash "$KIT_ROOT/install.sh" -y --nova
+  run bash "$KIT_ROOT/install.sh" -y --nova < /dev/null
   [ "$status" -eq 0 ]
   [[ "$output" == *"Skipping the Nova installation"* ]]
   [[ "$output" == *"Nova was not installed (see the sudo warning above)"* ]]
@@ -259,4 +259,53 @@ setup() {
   [[ "$output" == *"[dry-run] would run: flatpak run com.papi_ux.Nova --register-steam-shortcut"* ]]
   [ ! -e "$STEAMOS_KIT_OPT_DIR" ]
   [ ! -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
+}
+
+@test "install.sh without --moonlight does not install Moonlight (opt-in)" {
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Moonlight not requested (use --moonlight"* ]]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
+  ! grep -q 'com.moonlight_stream.Moonlight' "$MOCK_CALLS_LOG"
+}
+
+@test "install.sh --moonlight installs Moonlight end to end" {
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  [ -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
+  grep -qF 'flatpak install --system -y --noninteractive flathub com.moonlight_stream.Moonlight' "$MOCK_CALLS_LOG"
+  # the Moonlight scripts are installed with the kit (executable) and the library without
+  [ -f "$STEAMOS_KIT_OPT_DIR/lib/moonlight.sh" ]
+  [ ! -x "$STEAMOS_KIT_OPT_DIR/lib/moonlight.sh" ]
+  [ -x "$STEAMOS_KIT_OPT_DIR/scripts/install_moonlight.sh" ]
+}
+
+@test "install.sh --moonlight with sudo unavailable warns about sudo" {
+  export MOCK_SUDO_FAIL=1
+  run bash "$KIT_ROOT/install.sh" -y --moonlight < /dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping the Moonlight installation"* ]]
+  [[ "$output" == *"Moonlight was not installed (see the sudo warning above)"* ]]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
+  ! grep -q '^flatpak install' "$MOCK_CALLS_LOG"
+}
+
+@test "install.sh --moonlight is idempotent: a second run skips the install" {
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  [ "$(grep -c 'flatpak install.*com.moonlight_stream.Moonlight' "$MOCK_CALLS_LOG")" -eq 1 ]
+}
+
+@test "install.sh --dry-run --moonlight works without flatpak in PATH" {
+  local bin="$BATS_TEST_TMPDIR/no-flatpak-bin"
+  mkdir -p "$bin"
+  ln -s "$(command -v bash)" "$bin/bash"
+  ln -s "$(command -v dirname)" "$bin/dirname"
+  run env PATH="$bin" bash "$KIT_ROOT/install.sh" --dry-run -y --no-decky --moonlight
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"[dry-run] would install Moonlight"* ]]
+  [ ! -e "$STEAMOS_KIT_OPT_DIR" ]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
 }

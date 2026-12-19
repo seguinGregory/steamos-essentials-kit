@@ -34,16 +34,8 @@ nova_runtime_installed() {
   flatpak info --system "$NOVA_RUNTIME" >/dev/null 2>&1
 }
 
-# flathub_remote_present: when the KDE runtime is missing, flatpak fetches it
-# from flathub automatically — but only when the remote is configured. The
-# output is captured first (explicit guard + here-string): a failing
-# `flatpak remotes` must read as "no flathub", not as a pipefail surprise.
-flathub_remote_present() {
-  command -v flatpak >/dev/null 2>&1 || return 1
-  local remotes
-  remotes=$(flatpak remotes --system --columns=name 2>/dev/null) || return 1
-  grep -qx 'flathub' <<< "$remotes"
-}
+# flathub_remote_present lives in lib/common.sh (shared with the Moonlight
+# installer); every script sources common.sh before this file.
 
 # steam_running: shortcuts.vdf must never be edited while Steam runs (Steam
 # rewrites the file on exit and would lose the change). Detect the Steam

@@ -111,3 +111,39 @@ setup() {
   # the flatpak is still installed
   [ -f "$MOCK_FLATPAK_STATE/installed/com.papi_ux.Nova" ]
 }
+
+@test "uninstall.sh --purge-moonlight removes the Moonlight flatpak" {
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  run bash "$KIT_ROOT/uninstall.sh" -y --purge-moonlight
+  [ "$status" -eq 0 ]
+  [ ! -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
+  grep -qF 'flatpak uninstall --system -y com.moonlight_stream.Moonlight' "$MOCK_CALLS_LOG"
+}
+
+@test "uninstall.sh keeps Moonlight without --purge-moonlight" {
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  run bash "$KIT_ROOT/uninstall.sh" -y
+  [ "$status" -eq 0 ]
+  [ -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
+  [[ "$output" == *"Moonlight kept installed"* ]]
+}
+
+@test "uninstall.sh --purge-moonlight is a no-op when Moonlight is not installed" {
+  run bash "$KIT_ROOT/uninstall.sh" -y --purge-moonlight
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Moonlight is not installed — nothing to purge"* ]]
+}
+
+@test "uninstall.sh --purge-moonlight warns when the flatpak uninstall fails" {
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  export MOCK_FLATPAK_UNINSTALL_FAIL=1
+  run bash "$KIT_ROOT/uninstall.sh" -y --purge-moonlight
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"flatpak uninstall failed"* ]]
+  [[ "$output" == *"finish manually: sudo flatpak uninstall"* ]]
+  # the flatpak is still installed
+  [ -f "$MOCK_FLATPAK_STATE/installed/com.moonlight_stream.Moonlight" ]
+}

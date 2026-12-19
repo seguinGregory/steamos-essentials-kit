@@ -17,10 +17,11 @@ SSH, safe to re-run.
 4. Installs the plugins marked `on` in [config/plugins.list](config/plugins.list)
    (latest GitHub release zip → `~/homebrew/plugins/<name>`), then restarts
    `plugin_loader` **only if something changed**.
-5. **Optionally** installs the **Nova** streaming client (`--nova`): system flatpak
-   from the `papi-ux/nova` GitHub releases, **sha256 verified before install**,
-   plus its **Steam shortcut** registered through Nova's own mechanism (launchable
-   with the controller in Gaming Mode).
+5. **Optionally** installs streaming clients (opt-in): **Nova** (`--nova`):
+   system flatpak from the `papi-ux/nova` GitHub releases, **sha256 verified
+   before install**, plus its **Steam shortcut** registered through Nova's own
+   mechanism (launchable with the controller in Gaming Mode); **Moonlight**
+   (`--moonlight`): system flatpak from flathub.
 6. `scripts/check.sh` verifies the installation (exit 0 = all good).
 
 Everything is **idempotent**: re-running changes nothing.
@@ -40,6 +41,8 @@ Everything is **idempotent**: re-running changes nothing.
 - **Nova**: the `flathub` remote configured (for the `org.kde.Platform//6.10`
   runtime), and Steam **closed** when registering the shortcut — see
   [Nova](#nova-streaming-client).
+- **Moonlight**: the `flathub` remote configured, and sudo (system flatpak) —
+  see [Moonlight](#moonlight-streaming-client).
 
 ## Quick start
 
@@ -71,6 +74,7 @@ temporary directory is removed afterwards.
 | `--dry-run` | print actions without writing anything |
 | `--no-decky` | kit files only, skip Decky and plugins |
 | `--nova` | also install Nova (opt-in) |
+| `--moonlight` | also install Moonlight (opt-in) |
 | `--target USER@HOST` | deploy and run on a remote machine over SSH |
 
 ### Plugins
@@ -129,11 +133,32 @@ NOVA_VERSION=1.5.0.1 ./scripts/install_nova.sh  # pinned release (with or withou
   **with the controller**. For the right trackpad as a pointer: game page →
   controller icon → **Right Trackpad Behavior → As Mouse** (Nova guide).
 
+### Moonlight (streaming client)
+
+Opt-in: `./install.sh --moonlight`, or directly:
+
+```bash
+./scripts/install_moonlight.sh           # latest from flathub
+./scripts/install_moonlight.sh --force   # reinstall
+```
+
+- Installs [Moonlight](https://moonlight-stream.org) (`com.moonlight_stream.Moonlight`)
+  as a **system flatpak from flathub** (`sudo flatpak install --system`). No
+  bundle download, no checksum to manage: flathub signs its own refs. The
+  freedesktop runtime is fetched automatically when missing.
+- Idempotent: already installed → skip (unless `--force`). Without passwordless
+  sudo or a terminal, the install is skipped with a warning (exit code 2).
+- **No automatic Steam shortcut**: unlike Nova, Moonlight has no official
+  registration mechanism, and the kit never edits the binary `shortcuts.vdf`.
+  To launch Moonlight from Gaming Mode, add it once in Steam:
+  **Games → Add a Non-Steam Game** → pick Moonlight in the applications list.
+
 ## Verify
 
 ```bash
 /opt/steamos-essentials-kit/scripts/check.sh         # or ~/.local/share/... depending on install
 /opt/steamos-essentials-kit/scripts/check.sh --nova  # include Nova checks
+/opt/steamos-essentials-kit/scripts/check.sh --moonlight  # include Moonlight checks
 echo $?                                               # 0 = all green
 ```
 
@@ -152,6 +177,7 @@ shows its plugins and Nova launches with the controller → re-run `install.sh`
 - `./uninstall.sh --purge-nova` — also removes the Nova system flatpak. **The
   Steam shortcut is kept** (see Limitations); remove it in Steam: right-click
   Nova → Manage → Remove non-Steam game.
+- `./uninstall.sh --purge-moonlight` — also removes the Moonlight system flatpak.
 
 All flags also work with `--target USER@HOST`.
 
@@ -177,6 +203,8 @@ All flags also work with `--target USER@HOST`.
   with Steam closed.
 - **Nova shortcut survives `--purge-nova`**: `shortcuts.vdf` is owned by Steam and
   edited by Nova itself; the kit never modifies it directly.
+- **Moonlight has no automatic Steam shortcut** (no official mechanism): the kit
+  only installs the flatpak; add the shortcut once in Steam (see above).
 - The Decky version shown by `check.sh` is informational; "unknown" is not a
   failure.
 - Out of scope: wake-on-LAN/Bluetooth/S3, controller→Steam-account binding
@@ -191,7 +219,8 @@ shellcheck -x -P . install.sh uninstall.sh lib/*.sh scripts/*.sh
 
 Environment overrides for advanced use and tests: `STEAMOS_KIT_OPT_DIR`,
 `HOMEBREW_DIR`, `DECKY_INSTALLER_URL`, `NOVA_VERSION`,
-`NOVA_REPO`/`NOVA_ASSET`/`NOVA_APP_ID`/`NOVA_RUNTIME`, `STEAM_USERDATA_DIR`,
+`NOVA_REPO`/`NOVA_ASSET`/`NOVA_APP_ID`/`NOVA_RUNTIME`,
+`MOONLIGHT_APP_ID`/`MOONLIGHT_REMOTE`, `STEAM_USERDATA_DIR`,
 `STEAMOS_KIT_XDG_RUNTIME_DIR`, `DRY_RUN=1`/`ASSUME_YES=1`. Test knobs are
 documented in `tests/test_helper.bash`.
 

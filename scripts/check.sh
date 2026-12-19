@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Diagnostic for the steamos-essentials-kit: verify that Decky Loader is
 # installed and active, that the kit plugins are present, and report the
-# Decky version. With --nova, also verify that the Nova streaming client is
-# installed with its Steam shortcut. The exit status is non-zero when any
-# check fails.
+# Decky version. With --nova / --moonlight, also verify that the Nova /
+# Moonlight streaming clients are installed (Nova: with its Steam shortcut).
+# The exit status is non-zero when any check fails.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -13,6 +13,8 @@ source "$SCRIPT_DIR/../lib/common.sh"
 source "$SCRIPT_DIR/../lib/decky.sh"
 # shellcheck source=lib/nova.sh
 source "$SCRIPT_DIR/../lib/nova.sh"
+# shellcheck source=lib/moonlight.sh
+source "$SCRIPT_DIR/../lib/moonlight.sh"
 
 PLUGINS_LIST=${STEAMOS_KIT_PLUGINS_LIST:-"$SCRIPT_DIR/../config/plugins.list"}
 
@@ -22,19 +24,23 @@ Usage: check.sh [options]
 
 Verify the steamos-essentials-kit installation (Decky Loader, kit plugins).
 Exit status is non-zero when any check fails. The Nova streaming client
-(system flatpak + Steam shortcut) is only checked when --nova is passed.
+(system flatpak + Steam shortcut) is only checked when --nova is passed, and
+the Moonlight streaming client (system flatpak) only when --moonlight is
+passed.
 
 Options:
       --nova      also check the Nova streaming client (flatpak + shortcut)
+      --moonlight also check the Moonlight streaming client (flatpak)
   -h, --help      show this help
 EOF
 }
 
 main() {
-  local with_nova=0
+  local with_nova=0 with_moonlight=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --nova)      with_nova=1 ;;
+      --moonlight) with_moonlight=1 ;;
       -h|--help)   usage; return 0 ;;
       *)           die "unknown argument: $1 (see --help)" ;;
     esac
@@ -114,6 +120,20 @@ main() {
       ok "Nova Steam shortcut is registered"
     else
       ko "Nova Steam shortcut is NOT registered (run scripts/register_nova_shortcut.sh with Steam closed)"
+      rc=1
+    fi
+  fi
+
+  # 6. Moonlight streaming client (system flatpak), only when --moonlight
+  #    was passed (Moonlight is opt-in). No shortcut check: Moonlight has no
+  #    official registration mechanism, the user adds it in Steam manually.
+  if [ "$with_moonlight" != "1" ]; then
+    info "skip: Moonlight (use --moonlight to check it)"
+  else
+    if moonlight_installed; then
+      ok "Moonlight is installed ($MOONLIGHT_APP_ID)"
+    else
+      ko "Moonlight is NOT installed (expected the system flatpak $MOONLIGHT_APP_ID — run scripts/install_moonlight.sh)"
       rc=1
     fi
   fi

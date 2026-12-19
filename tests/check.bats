@@ -114,3 +114,29 @@ setup() {
   [[ "$output" == *"Nova is installed"* ]]
   [[ "$output" == *"Nova Steam shortcut is NOT registered"* ]]
 }
+
+@test "check.sh without --moonlight skips the Moonlight checks (opt-in)" {
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skip: Moonlight (use --moonlight to check it)"* ]]
+  [[ "$output" == *"all checks passed"* ]]
+}
+
+@test "check.sh --moonlight fails when Moonlight is not installed" {
+  run bash "$KIT_ROOT/install.sh" -y
+  [ "$status" -eq 0 ]
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" --moonlight
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Moonlight is NOT installed"* ]]
+}
+
+@test "check.sh --moonlight exits 0 after a full install with Moonlight" {
+  run bash "$KIT_ROOT/install.sh" -y --moonlight
+  [ "$status" -eq 0 ]
+  run bash "$STEAMOS_KIT_OPT_DIR/scripts/check.sh" --moonlight
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Moonlight is installed (com.moonlight_stream.Moonlight)"* ]]
+  [[ "$output" == *"all checks passed"* ]]
+}

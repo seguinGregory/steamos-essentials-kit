@@ -205,3 +205,23 @@ run_on_target() {
   ssh "$target" "rm -rf '$remote_dir'" || warn "could not remove $remote_dir on $target"
   return "$rc"
 }
+
+# remote_present: true when the given flatpak remote (default: flathub) is
+# configured on the system flatpak installation. Used before installing a
+# flatpak from a remote (Moonlight, parameterized) or when a bundle runtime
+# must be fetched from flathub (Nova, hardcoded there). The output is captured
+# first (explicit guard + here-string), so a failing `flatpak remotes` reads
+# as "remote absent", not as a pipefail surprise.
+remote_present() {
+  local remote=${1:-flathub}
+  command -v flatpak >/dev/null 2>&1 || return 1
+  local remotes
+  remotes=$(flatpak remotes --system --columns=name 2>/dev/null) || return 1
+  grep -qx "$remote" <<< "$remotes"
+}
+
+# flathub_remote_present: flathub special case, kept for Nova (its runtime is
+# fetched from flathub, hardcoded legitimately).
+flathub_remote_present() {
+  remote_present flathub
+}

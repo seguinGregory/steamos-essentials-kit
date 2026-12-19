@@ -298,8 +298,9 @@ chmod -R u+w "$last"
 EOF
 
   # Mock flatpak: state lives in $MOCK_FLATPAK_STATE/installed as one marker
-  # file per ref (slashes replaced by underscores). The mock only knows the
-  # Nova app id and the KDE runtime; every call is logged.
+  # file per ref (slashes replaced by underscores). The mock knows the Nova
+  # app id + KDE runtime (local bundle installs) and the Moonlight app id
+  # (remote installs from flathub); every call is logged.
   cat > "$bindir/flatpak" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -324,20 +325,35 @@ case "$cmd" in
       printf 'mock flatpak: install failed (mocked)\n' >&2
       exit 1
     fi
-    # The bundle file is the last argument; refuse when it does not exist
-    # (a real flatpak would fail the same way).
     [ "$#" -gt 0 ] || exit 1
-    bundle="${!#}"
-    if [ ! -f "$bundle" ]; then
-      printf 'mock flatpak: bundle not found: %s\n' "$bundle" >&2
-      exit 1
-    fi
-    if [ "${MOCK_FLATPAK_INSTALL_NO_MARK:-0}" != "1" ]; then
-      touch "$(marker 'com.papi_ux.Nova')"
-      if [ "${MOCK_FLATPAK_NO_RUNTIME:-0}" != "1" ]; then
-        touch "$(marker 'org.kde.Platform//6.10')"
-      fi
-    fi
+    ref="${!#}"
+    case "$ref" in
+      *.flatpak)
+        # Local bundle install (Nova): the bundle file must exist, a real
+        # flatpak would fail the same way otherwise.
+        if [ ! -f "$ref" ]; then
+          printf 'mock flatpak: bundle not found: %s\n' "$ref" >&2
+          exit 1
+        fi
+        if [ "${MOCK_FLATPAK_INSTALL_NO_MARK:-0}" != "1" ]; then
+          touch "$(marker 'com.papi_ux.Nova')"
+          if [ "${MOCK_FLATPAK_NO_RUNTIME:-0}" != "1" ]; then
+            touch "$(marker 'org.kde.Platform//6.10')"
+          fi
+        fi
+        ;;
+      com.moonlight_stream.Moonlight)
+        # Remote install (Moonlight from flathub): the last argument is the
+        # app ref, no bundle file involved.
+        if [ "${MOCK_FLATPAK_INSTALL_NO_MARK:-0}" != "1" ]; then
+          touch "$(marker "$ref")"
+        fi
+        ;;
+      *)
+        printf 'mock flatpak: cannot install %s (not a bundle file, unknown remote ref)\n' "$ref" >&2
+        exit 1
+        ;;
+    esac
     ;;
   run)
     if [ "${MOCK_FLATPAK_RUN_FAIL:-0}" = "1" ]; then
