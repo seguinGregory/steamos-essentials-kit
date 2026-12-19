@@ -19,8 +19,20 @@ steamos-essentials-kit/
 ├── config/
 │   └── plugins.list                  (défauts : SteamGridDB, Decky-Framegen, hltb-for-deck, TabMaster)
 ├── scripts/     (install_plugin.sh, check.sh → /opt/steamos-essentials-kit/)
+├── tests/       (bats : tests/*.bats, test_helper.bash + mocks pilotables, fixtures/)
 └── docs/issues.md
 ```
+
+## Surcharge d'environnement (tests & usage avancé)
+
+- `STEAMOS_KIT_OPT_DIR` : répertoire d'install du kit (défaut `/opt/steamos-essentials-kit`, fallback `~/.local/share/steamos-essentials-kit`)
+- `OS_RELEASE_FILE` : fichier os-release lu par le preflight (défaut `/etc/os-release`)
+- `HOMEBREW_DIR` : racine Decky (défaut `~/homebrew`)
+- `DECKY_INSTALLER_URL` : URL de l'installateur Decky (défaut : release latest du repo officiel)
+- `GITHUB_TOKEN` : token GitHub optionnel pour `install_plugin.sh` (passé à curl via stdin, jamais en argv)
+- `DRY_RUN=1` / `ASSUME_YES=1` : équivalents environnement de `--dry-run` / `-y`
+- `STEAMOS_KIT_NO_JQ=1` : force le fallback grep de `install_plugin.sh` (sans jq)
+- `scripts/install_plugin.sh --force <owner/repo>` : réinstalle un plugin déjà présent
 
 ## Phases
 1. Init repo + `install.sh`/`uninstall.sh` core (preflight SteamOS + SSH, flags, dry-run, idempotence, mode `--target`)

@@ -1,0 +1,21 @@
+# Plugins installed by the kit, one per line, format:
+#   <owner/repo>|<on|off>|<description>
+#   repo        GitHub repository, as <owner>/<repo>
+#   on|off      "on"  : installed by install.sh and required by check.sh
+#               "off" : ignored by install.sh and check.sh (documentation only)
+#   description free text, ignored by the tools
+#
+# Blank lines and lines starting with # are ignored.
+#
+# Defaults validated against the GitHub API when this kit was written:
+# - the spec mentioned "SteamGridDB-Decky-Plugin" and "artttt/Decky-Framegen";
+#   the actual repositories are SteamGridDB/decky-steamgriddb and
+#   xXJSONDeruloXx/Decky-Framegen.
+# - SteamGridDB/decky-steamgriddb and EmuDeck/TabMaster publish no release
+#   zip on GitHub, so install_plugin.sh cannot fetch them: they are marked
+#   "off". Install them from the Decky store (or build from source), then
+#   flip them to "on" if you want check.sh to require them.
+xXJSONDeruloXx/Decky-Framegen|on|Frame generation overlay (OptiScaler) for Decky
+morwy/hltb-for-deck|on|HowLongToBeat integration for Decky
+SteamGridDB/decky-steamgriddb|off|Official SteamGridDB plugin; no GitHub release zip — install it from the Decky store
+EmuDeck/TabMaster|off|EmuDeck tab master; no GitHub release zip — build from source or use the Decky store
